@@ -1,0 +1,53 @@
+local rs = game:GetService("ReplicatedStorage")
+local debris = game:GetService("Debris")
+local gun = script.Parent
+local gunsound = script.Parent:WaitForChild("laser gun fire") -- ใช้เสียง
+
+local damage = 20
+
+-- 1. ประกาศตัวแปร Cooldown 
+local canShoot = true
+local cooldownTime = 0.4 -- ระยะเวลาดีเลย์ระหว่างนัด (วินาที)
+
+gun.Activated:Connect(function()
+	-- 2. เช็คว่ายิงได้ไหม (Debounce) ก่อนจะสร้างกระสุน
+	if canShoot then
+		canShoot = false -- ล็อกไม่ให้ยิงซ้ำ
+
+		local bullet = rs.Bullet:Clone()
+		bullet.CFrame = gun.Fire.CFrame
+		bullet.Parent = workspace
+
+		-- ใช้ AssemblyLinearVelocity แทน Velocity
+		bullet.AssemblyLinearVelocity = gun.Fire.CFrame.LookVector * 300
+
+		gunsound:Play()
+		debris:AddItem(bullet, 3)
+
+		-- ส่วนจัดการเมื่อกระสุนชน
+		-- เราใช้ตัวแปร connection เพื่อ disconnect เมื่อชนแล้ว (ป้องกันชนซ้ำ)
+		local connection
+		connection = bullet.Touched:Connect(function(hit)
+			local character = hit.Parent
+			local humanoid = character:FindFirstChild("Humanoid")
+
+			-- เช็คว่าเป็นคน และไม่ใช่คนยิง
+			if humanoid and character ~= gun.Parent then
+				-- ตัดการเชื่อมต่อทันทีเพื่อไม่ให้ทำดาเมจซ้ำกับคนเดิม
+				if connection then connection:Disconnect() end
+
+				local bloodsound = script.Parent:FindFirstChild("Big Blood Damage 4")
+				if bloodsound then
+					bloodsound:Play()
+				end
+
+				humanoid:TakeDamage(damage) -- ใช้ TakeDamage ดีกว่า .Health -=
+				bullet:Destroy()
+			end
+		end)
+
+		-- 3. รอเวลาก่อนที่จะอนุญาตให้ยิงนัดถัดไป
+		task.wait(cooldownTime)
+		canShoot = true
+	end
+end)
